@@ -9,7 +9,7 @@ venv/
 # Entornos / secretos
 .env
 .env.*
-!.env.example
+!*.example
 
 # Node / Next
 node_modules/

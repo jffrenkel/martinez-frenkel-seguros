@@ -58,6 +58,43 @@ export default function SegurosPage() {
   });
   const [consent, setConsent] = useState(false);
 
+  // Zero-Touch OCR: feedback de la lectura del documento.
+  const [ocrMsg, setOcrMsg] = useState<string | null>(null);
+  const [leyendo, setLeyendo] = useState(false);
+
+  async function subirPermiso(file: File | undefined) {
+    if (!file) return;
+    setOcrMsg(null);
+    setLeyendo(true);
+    try {
+      // Demo: enviamos solo la referencia del archivo (el binario iría a Storage).
+      const res = await fetch(`${API}/seguros/ocr/extraer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tipo: "permiso_circulacion", documento_ref: `upload://${file.name}` }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error("No pudimos leer el documento.");
+      const c = data.campos || {};
+      setVeh((v) => ({
+        ...v,
+        marca: c.marca ?? v.marca,
+        modelo: c.modelo ?? v.modelo,
+        anio: c.anio != null ? String(c.anio) : v.anio,
+      }));
+      const leido = [c.marca, c.modelo, c.anio].filter(Boolean).join(" ");
+      setOcrMsg(
+        data.faltantes?.length
+          ? `✓ Leí tu permiso: ${leido}. Confirma estos datos: ${data.faltantes.join(", ")}.`
+          : `✓ Listo, leí tu permiso: ${leido}. Revisa y continúa.`
+      );
+    } catch (e: any) {
+      setOcrMsg("No pudimos leer el documento. Ingresa los datos a mano.");
+    } finally {
+      setLeyendo(false);
+    }
+  }
+
   async function cotizar() {
     setError(null);
     if (!consent) { setError("Necesitas aceptar el tratamiento de datos para cotizar."); return; }
@@ -108,6 +145,18 @@ export default function SegurosPage() {
         {paso === 1 && (
           <div style={S.form}>
             <h2 style={S.h2}>Tu vehículo</h2>
+
+            <label style={S.upload}>
+              <input type="file" accept="image/*,application/pdf" style={{ display: "none" }}
+                onChange={(e) => subirPermiso(e.target.files?.[0])} />
+              <span style={{ fontSize: 22 }}>📷</span>
+              <span>
+                <strong>{leyendo ? "Leyendo tu permiso…" : "Sube tu permiso de circulación"}</strong>
+                <br /><small style={S.muted}>y lo lleno por ti — o escríbelo más abajo</small>
+              </span>
+            </label>
+            {ocrMsg && <div style={S.ocrOk}>{ocrMsg}</div>}
+
             <div style={S.row}>
               <Input label="Marca" value={veh.marca}
                 onChange={(v) => setVeh({ ...veh, marca: v })} placeholder="Toyota" />
@@ -329,6 +378,10 @@ const S: Record<string, React.CSSProperties> = {
     padding: "2px 10px", borderRadius: 999 },
   porque: { fontSize: 13.5, color: "#334155", margin: "8px 0 0", lineHeight: 1.5 },
   diagTitle: { fontSize: 13, color: "#64748b", fontWeight: 600, margin: "4px 0 0" },
+  upload: { display: "flex", alignItems: "center", gap: 12, cursor: "pointer",
+    border: "2px dashed #cbd5e1", borderRadius: 14, padding: 16, background: "#f8fafc" },
+  ocrOk: { background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 12,
+    padding: 12, fontSize: 13.5, color: "#166534" },
   quotes: { display: "flex", flexDirection: "column", gap: 12 },
   quote: { border: "1px solid #e2e8f0", borderRadius: 14, padding: 18, position: "relative" },
   quoteTop: { borderColor: "#0f172a", borderWidth: 2, boxShadow: "0 6px 20px rgba(2,6,23,0.08)" },
