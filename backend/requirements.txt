@@ -1,0 +1,8 @@
+# Backend Seguros (Martínez Frenkel Seguros Tech) — app soberana FastAPI.
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.6
+httpx>=0.27
+
+# Persistencia real (no-op si no hay credenciales → modo demo en memoria).
+supabase>=2.6.0
