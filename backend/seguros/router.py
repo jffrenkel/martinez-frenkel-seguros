@@ -18,9 +18,10 @@ import re
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
-from . import adapters, asesor, compliance, firma, notify, preflight, rut, solicitud
+from . import adapters, asesor, compliance, firma, notify, ocr, preflight, rut, solicitud
 from .models import (Contacto, CotizacionRequest, CotizacionResponse, OpcionCurada,
                      Ramo, Vehiculo)
+from .ocr import ExtraccionRequest, ExtraccionResult
 from .store import guardar_lead
 
 router = APIRouter(prefix="/seguros", tags=["seguros"])
@@ -163,3 +164,12 @@ def firmar(req: FirmaRequest):
 def panel_excepciones():
     """Panel de socios: casos rojos escalados (Joseph y el cuñado)."""
     return {"casos": list(reversed(notify.PANEL_EXCEPCIONES))}
+
+
+# ───────────────────── Zero-Touch OCR (autocompletar) ─────────────────────
+
+@router.post("/ocr/extraer", response_model=ExtraccionResult)
+def ocr_extraer(req: ExtraccionRequest):
+    """Lee un documento subido y devuelve los campos para rellenar el formulario.
+    Los campos de baja confianza vienen en `faltantes` para que el cliente confirme."""
+    return ocr.extraer(req)
